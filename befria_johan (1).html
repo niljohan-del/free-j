@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Befria Johan</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Cinzel:wght@400;700&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --black: #000000;
+    --red: #ff1a1a;
+    --red-glow: rgba(255,26,26,0.5);
+    --green: #00e060;
+    --green-glow: rgba(0,224,96,0.4);
+    --digit-size: 52px;
+    --digit-w: 52px;
+  }
+
+  html, body {
+    height: 100%;
+    background: var(--black);
+    color: #fff;
+    font-family: 'Share Tech Mono', monospace;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ── SCANLINES ── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      to bottom,
+      transparent 0px, transparent 3px,
+      rgba(0,0,0,0.18) 3px, rgba(0,0,0,0.18) 4px
+    );
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ── PAGES ── */
+  .page {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px 20px 32px;
+    overflow-y: auto;
+    z-index: 1;
+    transition: opacity 0.6s ease, transform 0.6s ease;
+  }
+
+  .page.hidden {
+    opacity: 0;
+    pointer-events: none;
+    transform: scale(0.96);
+  }
+
+  /* ── LOCK PAGE ── */
+  .container {
+    width: 100%;
+    max-width: 340px;
+    padding: 0 18px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 32px;
+  }
+
+  .header {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .lock-icon {
+    width: 48px;
+    height: 48px;
+    animation: pulse 3s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%,100% { opacity: 0.7; filter: drop-shadow(0 0 4px var(--red)); }
+    50%      { opacity: 1;   filter: drop-shadow(0 0 14px var(--red)); }
+  }
+
+  .headline {
+    font-family: 'Cinzel', serif;
+    font-size: 15px;
+    font-weight: 400;
+    letter-spacing: 0.12em;
+    text-align: center;
+    color: #e8e8e8;
+    line-height: 1.6;
+    text-transform: uppercase;
+  }
+
+  .headline strong {
+    display: block;
+    font-size: 19px;
+    font-weight: 700;
+    color: #fff;
+    letter-spacing: 0.08em;
+    margin-top: 4px;
+  }
+
+  /* ── CODE GROUPS ── */
+  .codes { display: flex; flex-direction: column; gap: 14px; width: 100%; }
+
+  .code-group { display: flex; flex-direction: column; gap: 6px; }
+
+  .code-label {
+    font-size: 10px;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--red);
+    padding-left: 2px;
+    transition: color 0.4s;
+  }
+
+  .code-group.solved .code-label { color: var(--green); }
+
+  .code-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .digits { display: flex; gap: 8px; flex: 1; justify-content: flex-start; }
+
+  /* ── DIGIT BOXES ── */
+  .digit-box {
+    position: relative;
+    width: var(--digit-w);
+    height: var(--digit-size);
+    border: 2px solid rgba(255,26,26,0.7);
+    background: rgba(20,0,0,0.6);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .digit-box::after {
+    content: '';
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 2px;
+    background: var(--red);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.2s ease;
+  }
+
+  .digit-box.active {
+    border-color: var(--red);
+    background: rgba(40,0,0,0.85);
+    box-shadow: 0 0 16px var(--red-glow);
+  }
+
+  .digit-box.active::after { transform: scaleX(1); }
+
+  .digit-box.filled { border-color: rgba(255,26,26,0.9); }
+
+  /* Solved group — green boxes */
+  .code-group.solved .digit-box {
+    border-color: var(--green) !important;
+    background: rgba(0,40,20,0.7) !important;
+    box-shadow: 0 0 12px var(--green-glow) !important;
+    cursor: default;
+  }
+
+  .code-group.solved .digit-box::after { display: none; }
+
+  .digit-display {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 28px;
+    color: #fff;
+    line-height: 1;
+    text-shadow: 0 0 10px rgba(255,255,255,0.5);
+    transition: color 0.4s;
+  }
+
+  .code-group.solved .digit-display { color: var(--green); text-shadow: 0 0 10px var(--green-glow); }
+
+  .digit-display.empty {
+    width: 12px;
+    height: 2px;
+    background: rgba(255,255,255,0.2);
+    margin-top: 2px;
+    border-radius: 1px;
+  }
+
+  /* ── OK BUTTON ── */
+  .ok-btn {
+    height: var(--digit-size);
+    padding: 0 14px;
+    background: transparent;
+    border: 2px solid var(--red);
+    color: var(--red);
+    font-family: 'Cinzel', serif;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background 0.15s, color 0.15s, border-color 0.4s;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .ok-btn:active { background: var(--red); color: #000; }
+
+  .code-group.solved .ok-btn {
+    border-color: var(--green);
+    color: var(--green);
+    pointer-events: none;
+  }
+
+  /* ── STATUS PER GROUP ── */
+  .group-status {
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    height: 14px;
+    padding-left: 2px;
+    transition: opacity 0.3s;
+    opacity: 0;
+  }
+
+  .group-status.error  { color: var(--red);   opacity: 1; animation: shake 0.35s ease; }
+  .group-status.ok     { color: var(--green);  opacity: 1; }
+
+  @keyframes shake {
+    0%,100% { transform: translateX(0); }
+    20%     { transform: translateX(-5px); }
+    40%     { transform: translateX(5px); }
+    60%     { transform: translateX(-3px); }
+    80%     { transform: translateX(3px); }
+  }
+
+  /* ── NUMPAD ── */
+  .numpad {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    width: 100%;
+  }
+
+  .numpad-key {
+    height: 56px;
+    background: rgba(255,255,255,0.04);
+    border: 2px solid rgba(255,255,255,0.25);
+    color: #fff;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 22px;
+    cursor: pointer;
+    transition: background 0.12s, border-color 0.12s;
+    -webkit-tap-highlight-color: transparent;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    user-select: none;
+  }
+
+  .numpad-key:active { background: rgba(255,26,26,0.2); border-color: var(--red); }
+
+  .numpad-key.del   { font-size: 16px; color: rgba(255,255,255,0.55); }
+  .numpad-key.clear { font-size: 11px; color: rgba(255,80,80,0.85); letter-spacing: 0.06em; }
+
+  /* ── VICTORY PAGE ── */
+  #victoryPage {
+    background: #000;
+    flex-direction: column;
+    gap: 48px;
+    text-align: center;
+  }
+
+  .victory-inner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 32px;
+  }
+
+  .v-label {
+    font-size: 11px;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: var(--green);
+    opacity: 0.7;
+  }
+
+  .v-title {
+    font-family: 'Cinzel', serif;
+    font-size: 16px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: #ccc;
+    line-height: 1.6;
+  }
+
+  .v-code {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 56px;
+    color: var(--green);
+    letter-spacing: 0.18em;
+    text-shadow: 0 0 30px var(--green-glow), 0 0 60px rgba(0,200,80,0.2);
+    animation: glow-pulse 2.5s ease-in-out infinite;
+  }
+
+  @keyframes glow-pulse {
+    0%,100% { text-shadow: 0 0 20px var(--green-glow); }
+    50%      { text-shadow: 0 0 50px var(--green-glow), 0 0 80px rgba(0,200,80,0.25); }
+  }
+
+  .v-sub {
+    font-size: 11px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: rgba(255,255,255,0.3);
+  }
+
+  .unlock-icon {
+    width: 56px;
+    height: 56px;
+    animation: unlock-pulse 2s ease-in-out infinite;
+  }
+
+  @keyframes unlock-pulse {
+    0%,100% { filter: drop-shadow(0 0 6px var(--green)); }
+    50%      { filter: drop-shadow(0 0 20px var(--green)); }
+  }
+</style>
+</head>
+<body>
+
+<!-- ── LOCK PAGE ── -->
+<div class="page" id="lockPage">
+  <div class="container">
+
+    <div class="header">
+      <svg class="lock-icon" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect x="8" y="22" width="32" height="22" rx="2" stroke="#ff1a1a" stroke-width="2" fill="none"/>
+        <path d="M14 22V16a10 10 0 0 1 20 0v6" stroke="#ff1a1a" stroke-width="2" fill="none" stroke-linecap="square"/>
+        <circle cx="24" cy="33" r="3" fill="#ff1a1a"/>
+        <line x1="24" y1="36" x2="24" y2="40" stroke="#ff1a1a" stroke-width="2"/>
+      </svg>
+      <div class="headline">
+        Ange koden för att
+        <strong>befria Johan</strong>
+      </div>
+    </div>
+
+    <div class="codes" id="codesContainer"></div>
+
+    <div class="numpad" id="numpad">
+      <button class="numpad-key" data-val="1">1</button>
+      <button class="numpad-key" data-val="2">2</button>
+      <button class="numpad-key" data-val="3">3</button>
+      <button class="numpad-key" data-val="4">4</button>
+      <button class="numpad-key" data-val="5">5</button>
+      <button class="numpad-key" data-val="6">6</button>
+      <button class="numpad-key" data-val="7">7</button>
+      <button class="numpad-key" data-val="8">8</button>
+      <button class="numpad-key" data-val="9">9</button>
+      <button class="numpad-key clear" data-action="clear">CLR</button>
+      <button class="numpad-key" data-val="0">0</button>
+      <button class="numpad-key del" data-action="del">⌫</button>
+    </div>
+
+  </div>
+</div>
+
+<!-- ── VICTORY PAGE ── -->
+<div class="page hidden" id="victoryPage">
+  <div class="victory-inner">
+    <svg class="unlock-icon" viewBox="0 0 56 56" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <rect x="10" y="26" width="36" height="24" rx="2" stroke="#00e060" stroke-width="2" fill="none"/>
+      <path d="M18 26V20a10 10 0 0 1 18.5-5.2" stroke="#00e060" stroke-width="2" fill="none" stroke-linecap="round"/>
+      <circle cx="28" cy="38" r="3.5" fill="#00e060"/>
+      <line x1="28" y1="41.5" x2="28" y2="46" stroke="#00e060" stroke-width="2"/>
+    </svg>
+    <div>
+      <div class="v-label">Systemlås upphävt</div>
+    </div>
+    <div>
+      <div class="v-title">Den rätta koden är</div>
+      <div class="v-code">1518</div>
+    </div>
+    <div class="v-sub">Johan är befriad</div>
+  </div>
+</div>
+
+<script>
+  const CORRECT = ['0001','7573','0320','0826'];
+  const NUM_GROUPS = 4;
+  const DPG = 4; // digits per group
+
+  // State
+  let values = Array(NUM_GROUPS * DPG).fill('');
+  let solved  = Array(NUM_GROUPS).fill(false);
+  let activeGroup = 0;
+  let activeDigit = 0;
+
+  const allBoxes = [];
+  const groupEls = [];
+
+  // ── Build DOM ──
+  const codesContainer = document.getElementById('codesContainer');
+
+  for (let g = 0; g < NUM_GROUPS; g++) {
+    const groupEl = document.createElement('div');
+    groupEl.className = 'code-group';
+    groupEls.push(groupEl);
+
+    // Label
+    const label = document.createElement('div');
+    label.className = 'code-label';
+    label.textContent = `Kod ${g + 1}`;
+    groupEl.appendChild(label);
+
+    // Row: digits + OK
+    const row = document.createElement('div');
+    row.className = 'code-row';
+
+    const digitsEl = document.createElement('div');
+    digitsEl.className = 'digits';
+
+    for (let d = 0; d < DPG; d++) {
+      const box = document.createElement('div');
+      box.className = 'digit-box';
+      box.dataset.g = g;
+      box.dataset.d = d;
+
+      const disp = document.createElement('div');
+      disp.className = 'digit-display empty';
+      box.appendChild(disp);
+
+      box.addEventListener('click', () => {
+        if (solved[g]) return;
+        setActive(g, d);
+      });
+
+      digitsEl.appendChild(box);
+      allBoxes.push(box);
+    }
+
+    row.appendChild(digitsEl);
+
+    // OK button
+    const okBtn = document.createElement('button');
+    okBtn.className = 'ok-btn';
+    okBtn.textContent = 'OK';
+    okBtn.addEventListener('click', () => handleOk(g));
+    row.appendChild(okBtn);
+
+    groupEl.appendChild(row);
+
+    // Status line
+    const statusEl = document.createElement('div');
+    statusEl.className = 'group-status';
+    groupEl.appendChild(statusEl);
+
+    codesContainer.appendChild(groupEl);
+  }
+
+  // ── Helpers ──
+  function gi(g, d) { return g * DPG + d; }
+
+  function getBox(g, d)  { return allBoxes[gi(g, d)]; }
+  function getDisp(g, d) { return getBox(g, d).querySelector('.digit-display'); }
+  function getStatus(g)  { return groupEls[g].querySelector('.group-status'); }
+
+  function setActive(g, d) {
+    allBoxes.forEach(b => b.classList.remove('active'));
+    activeGroup = g;
+    activeDigit = d;
+    getBox(g, d).classList.add('active');
+  }
+
+  function renderAll() {
+    for (let g = 0; g < NUM_GROUPS; g++) {
+      for (let d = 0; d < DPG; d++) {
+        const val  = values[gi(g, d)];
+        const disp = getDisp(g, d);
+        const box  = getBox(g, d);
+        if (val !== '') {
+          disp.className   = 'digit-display';
+          disp.textContent = val;
+          box.classList.add('filled');
+        } else {
+          disp.className   = 'digit-display empty';
+          disp.textContent = '';
+          box.classList.remove('filled');
+        }
+      }
+    }
+  }
+
+  function advanceCursor() {
+    if (solved[activeGroup]) return;
+    let d = activeDigit + 1, g = activeGroup;
+    if (d >= DPG) {
+      // Move to next unsolved group if possible
+      let nextG = g + 1;
+      while (nextG < NUM_GROUPS && solved[nextG]) nextG++;
+      if (nextG < NUM_GROUPS) { g = nextG; d = 0; }
+      else { d = DPG - 1; } // stay at last
+    }
+    if (!solved[g]) setActive(g, d);
+  }
+
+  function backCursor() {
+    if (solved[activeGroup]) return;
+    let d = activeDigit - 1, g = activeGroup;
+    if (d < 0) {
+      if (g > 0) { g--; d = DPG - 1; }
+      else d = 0;
+    }
+    if (!solved[g]) setActive(g, d);
+  }
+
+  function pressDigit(val) {
+    if (solved[activeGroup]) return;
+    values[gi(activeGroup, activeDigit)] = val;
+    renderAll();
+    advanceCursor();
+  }
+
+  function pressDelete() {
+    if (solved[activeGroup]) return;
+    const idx = gi(activeGroup, activeDigit);
+    if (values[idx] !== '') {
+      values[idx] = '';
+      renderAll();
+    } else {
+      backCursor();
+      values[gi(activeGroup, activeDigit)] = '';
+      renderAll();
+    }
+  }
+
+  function pressClear() {
+    // Only clear the active (unsolved) group
+    const g = activeGroup;
+    if (solved[g]) return;
+    for (let d = 0; d < DPG; d++) values[gi(g, d)] = '';
+    renderAll();
+    setActive(g, 0);
+    clearGroupStatus(g);
+  }
+
+  function clearGroupStatus(g) {
+    const s = getStatus(g);
+    s.className = 'group-status';
+    s.textContent = '';
+  }
+
+  function handleOk(g) {
+    if (solved[g]) return;
+    const entered = [0,1,2,3].map(d => values[gi(g,d)]).join('');
+    if (entered.length < DPG) {
+      showGroupStatus(g, 'Fyll i alla siffror', 'error');
+      return;
+    }
+    if (entered === CORRECT[g]) {
+      solved[g] = true;
+      groupEls[g].classList.add('solved');
+      showGroupStatus(g, '✓ Korrekt', 'ok');
+      // Move active to next unsolved group
+      let nextG = g + 1;
+      while (nextG < NUM_GROUPS && solved[nextG]) nextG++;
+      if (nextG < NUM_GROUPS) setActive(nextG, 0);
+      // Check all solved
+      if (solved.every(Boolean)) {
+        setTimeout(showVictory, 900);
+      }
+    } else {
+      showGroupStatus(g, '✗ Fel kod', 'error');
+    }
+  }
+
+  function showGroupStatus(g, msg, cls) {
+    const s = getStatus(g);
+    s.className = 'group-status ' + cls;
+    s.textContent = msg;
+    // Force reflow for animation replay
+    void s.offsetWidth;
+    s.className = 'group-status ' + cls;
+  }
+
+  function showVictory() {
+    document.getElementById('lockPage').classList.add('hidden');
+    document.getElementById('victoryPage').classList.remove('hidden');
+  }
+
+  // ── Numpad ──
+  document.getElementById('numpad').addEventListener('click', e => {
+    const key = e.target.closest('.numpad-key');
+    if (!key) return;
+    if (key.dataset.val !== undefined)       pressDigit(key.dataset.val);
+    else if (key.dataset.action === 'del')   pressDelete();
+    else if (key.dataset.action === 'clear') pressClear();
+  });
+
+  // ── Keyboard ──
+  document.addEventListener('keydown', e => {
+    if (e.key >= '0' && e.key <= '9') pressDigit(e.key);
+    else if (e.key === 'Backspace')    pressDelete();
+    else if (e.key === 'Enter') {
+      // OK for active group
+      handleOk(activeGroup);
+    } else if (e.key === 'ArrowRight') advanceCursor();
+    else if (e.key === 'ArrowLeft')    backCursor();
+  });
+
+  // ── Init ──
+  setActive(0, 0);
+  renderAll();
+</script>
+</body>
+</html>
